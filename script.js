@@ -1,76 +1,75 @@
 'use strict';
 const cv = document.getElementById('sky'), ctx = cv.getContext('2d'), btn = document.getElementById('sound');
-const RAMP = '.:-=+*01&%$#@';            // dark to bright
-const BOX = { x: 255, y: 108, w: 342, h: 140 };  // sleigh + reindeer in the source
-const MOON = { x: 298, y: 167, r: 138 };
-let W, H, cell, src, moonCells = [], santaCells = [], textCells = [];
-let moonLayer, santaLayer, start = null, lastFlicker = 0;
+const RAMP = '.:-=+*o0&%$#@';
+const COLS = 110, ROWS = 50;                       // Santa character grid (220 x 100 drawing units)
+const art = Object.assign(document.createElement('canvas'), { width: COLS, height: ROWS });
+const pen = art.getContext('2d', { willReadFrequently: true });
+let W, H, moon = [], stars = [], text = [], cells = [], start = null, lastDraw = 0;
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.ceil(w), height: Math.ceil(h) });
 const clamp = v => Math.max(0, Math.min(1, v));
 const ease = v => { v = clamp(v); return v * v * (3 - 2 * v); };
-const mix = (a, b, t) => a + (b - a) * t;
 const pick = s => s[Math.random() * s.length | 0];
+const grey = l => `rgb(${l},${l},${l})`;
 
-/* ---------- image analysis ---------- */
-function analyse(img) {
-  const c = canvas(597, 335), g = c.getContext('2d');
-  g.drawImage(img, 0, 0, 597, 335);
-  const d = g.getImageData(0, 0, 597, 335).data;
-  const lum = new Uint8Array(597 * 335), bins = [];
-  const rad = (x, y) => Math.hypot(x - MOON.x, y - MOON.y) | 0;
-  for (let i = 0; i < lum.length; i++) {
-    lum[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2];
-    (bins[rad(i % 597, i / 597 | 0)] ||= []).push(lum[i]);
+/* ---------- original Santa drawing, animated, facing right ---------- */
+function shape(d, l, width) {
+  const p = new Path2D(d);
+  if (width) { pen.strokeStyle = grey(l); pen.lineWidth = width; pen.stroke(p); }
+  else { pen.fillStyle = grey(l); pen.fill(p); }
+}
+function deer(x, y, phase) {
+  pen.save(); pen.translate(x, y + Math.sin(phase) * 3);
+  const a = Math.sin(phase) * 9, b = Math.cos(phase) * 7;
+  shape(`M8 9 L${2 - a} 19 L${-7 - a} ${22 - b / 2} M12 10 L${9 - b} 21 L${3 - b} 27`, 120, 2.6);      // back legs
+  shape(`M27 9 L${34 + a} 17 L${42 + a} ${19 + b / 2} M24 10 L${29 + b} 21 L${36 + b} 23`, 150, 2.6);  // front legs
+  shape('M4 4 C8 -4 24 -2 30 0 L36 -12 L43 -13 L49 -8 L47 -5 L41 -6 L35 8 C28 15 10 14 6 11 Z', 185);
+  shape('M5 5 L-1 0 L6 2 Z', 255);
+  shape('M38 -12 L33 -22 L26 -25 M34 -20 L36 -28 M41 -13 L43 -22 L51 -27 M43 -21 L50 -20', 255, 2);
+  shape('M47 -9 a2.5 2.5 0 1 0 .1 0', 255);
+  pen.restore();
+}
+function drawSanta(t) {
+  pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, COLS, ROWS);
+  pen.scale(COLS / 220, ROWS / 100); pen.lineCap = pen.lineJoin = 'round';
+  shape('M62 63 Q100 50 113 58 Q135 48 168 53', 110, 1.4);                  // reins
+  deer(112, 56, t * 9 + 2); deer(163, 49, t * 9);
+  pen.save(); pen.translate(0, Math.sin(t * 4) * 2);
+  shape('M10 55 C2 40 14 27 27 34 C38 36 40 52 34 60 Z', 140);             // sack
+  shape('M20 35 L17 27 L25 30 L30 26 L29 36 Z', 210);
+  shape('M40 62 C36 44 44 36 54 38 C62 40 66 50 64 62 Z', 190);            // coat
+  shape('M52 45 L66 55 L72 53', 190, 5);
+  shape('M57 30 a7 7 0 1 0 .1 0', 150);                                    // face
+  shape('M51 37 C54 50 66 50 67 38 C62 41 56 41 51 37 Z', 255);             // beard
+  shape('M49 31 C50 17 64 17 66 29 Z M50 26 Q38 22 36 34 L44 27 Z', 215);  // hat
+  shape('M49 31 L66 29', 255, 3.5); shape('M36 32 a3.8 3.8 0 1 0 .1 0', 255);
+  shape('M8 50 C16 52 18 62 30 60 L66 60 C70 48 78 46 84 50 C76 54 80 68 68 72 L24 72 C12 70 8 60 8 50 Z', 120);
+  shape('M9 50 C17 53 18 62 30 60 L66 60 C70 48 78 46 84 50', 255, 3);      // sleigh rim
+  shape('M28 72 L26 82 M62 72 L65 82', 170, 2.5);
+  shape('M10 76 C12 84 20 83 28 83 L76 83 C90 83 92 68 82 70', 255, 3);     // runner
+  pen.restore();
+  const d = pen.getImageData(0, 0, COLS, ROWS).data;
+  cells = [];
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+    const k = (j * COLS + i) * 4;
+    if (d[k + 3] > 90) cells.push([i, j, clamp(d[k] / 255)]);
   }
-  // median brightness per ring = sky / moon glow without the reindeer
-  const med = bins.map(b => b.sort((a, z) => a - z)[b.length >> 1]);
-  const mask = new Uint8Array(lum.length);
-  for (let y = BOX.y; y < BOX.y + BOX.h; y++) for (let x = BOX.x; x < 597; x++) {
-    const i = y * 597 + x, r = rad(x, y);
-    mask[i] = r < 134 ? lum[i] < 105
-      : x > 385 && y > .33 * x - 28 && y < .45 * x - 22 && (lum[i] < med[r] - 12 || lum[i] > med[r] + 30);
-  }
-  return { lum, mask };
 }
 
-/* ---------- character layers ---------- */
-function buildCells() {
-  const { lum, mask } = src;
-  const size = Math.min(W * .92, H * .55);            // moon diameter on screen
-  const cols = Math.min(84, Math.floor(size / 5));
-  moonCells = [];
-  for (let j = 0; j < cols; j++) for (let i = 0; i < cols; i++) {
-    const nx = (i + .5) / cols * 2 - 1, ny = (j + .5) / cols * 2 - 1;
-    if (nx * nx + ny * ny > 1) continue;
-    const x = MOON.x + nx * MOON.r | 0, y = MOON.y + ny * MOON.r | 0, p = y * 597 + x;
-    const v = clamp((lum[mask[p] ? (2 * MOON.y - y) * 597 + x : p] - 90) / 160);  // Santa removed from moon
-    moonCells.push({ x: i, y: j, v, seed: Math.random() });
+/* ---------- moon, stars, greeting ---------- */
+function build() {
+  const R = Math.min(W * .34, H * .22), s = Math.max(5, R / 30);
+  const craters = [[-.35,-.3,.32],[.2,-.45,.22],[.05,.05,.26],[.45,.1,.18],[-.15,.5,.2],[-.6,.2,.13]];
+  moon = [];
+  for (let y = -R; y < R; y += s) for (let x = -R; x < R; x += s) {
+    const r = Math.hypot(x, y) / R;
+    if (r > 1) continue;
+    let v = .8 - r * r * .2 + Math.random() * .2;
+    for (const [a, b, c] of craters) if (Math.hypot(x / R - a, y / R - b) < c * (.8 + Math.random() * .4)) v -= .3;
+    moon.push({ x, y, v: clamp(v), s, seed: Math.random() });
   }
-  moonLayer = canvas(size, size); moonLayer.step = size / cols;
+  stars = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H, Math.random() * 6]);
 
-  const sw = Math.min(W * .95, H * 1.1), sc = Math.min(120, Math.floor(sw / 4.5));
-  const step = sw / sc, rows = Math.floor(sc * BOX.h / BOX.w);
-  santaCells = [];
-  for (let j = 0; j < rows; j++) for (let i = 0; i < sc; i++) {
-    let hit = 0, sum = 0;
-    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
-      const x = BOX.x + (i + a / 3) / sc * BOX.w | 0, y = BOX.y + (j + b / 3) / rows * BOX.h | 0;
-      if (mask[y * 597 + x]) { hit++; sum += lum[y * 597 + x]; }
-    }
-    // dark silhouette is drawn in light characters so it shows on black
-    if (hit > 1) santaCells.push({ x: i, y: j, v: clamp(.6 + hit / 30), seed: Math.random() });
-  }
-  // reins
-  for (let x = 352; x < 396; x += 4) {
-    santaCells.push({ x: (x - BOX.x) / BOX.w * sc | 0, y: (172 - (x - 352) * .12 - BOX.y) / BOX.h * rows | 0, v: .25, seed: 1 });
-  }
-  santaLayer = canvas(sw, rows * step); santaLayer.step = step;
-  buildText();
-  paint(moonLayer, moonCells); paint(santaLayer, santaCells);
-}
-
-function buildText() {
   const lines = W < 700 ? ['HAPPY', 'CHRISTMAS'] : ['HAPPY CHRISTMAS'];
   const g0 = canvas(1, 1).getContext('2d'); g0.font = 'bold 100px monospace';
   const fs = Math.min(W * .9 / Math.max(...lines.map(l => g0.measureText(l).width)) * 100, H * .16);
@@ -79,90 +78,73 @@ function buildText() {
   g.font = `bold ${fs}px monospace`; g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
   lines.forEach((l, i) => g.fillText(l, tw / 2, fs * 1.15 * (i + .5)));
   const d = g.getImageData(0, 0, tw, th).data;
-  const s = Math.max(4, fs / 14), top = H * .66 - th / 2;
-  textCells = [];
-  for (let y = s / 2; y < th; y += s) for (let x = s / 2; x < tw; x += s) {
+  const gap = Math.max(4, fs / 14), top = H * .66 - th / 2;
+  text = [];
+  for (let y = gap / 2; y < th; y += gap) for (let x = gap / 2; x < tw; x += gap) {
     if (d[((y | 0) * c.width + (x | 0)) * 4 + 3] > 120)
-      textCells.push({ x, y: y + top, s, ch: pick('01#@&%$'), seed: Math.random(), born: null });
+      text.push({ x, y: y + top, s: gap, ch: pick('01#@&%$'), seed: Math.random(), born: null });
   }
 }
 
-function paint(layer, cells) {
-  const g = layer.getContext('2d'), s = layer.step;
-  g.clearRect(0, 0, layer.width, layer.height);
-  g.font = `bold ${s * 1.35}px monospace`; g.textBaseline = 'top';
-  if (layer === santaLayer) {
-    g.fillStyle = '#000';
-    for (const c of cells) g.fillRect((c.x - 1) * s, (c.y - 1) * s, s * 3, s * 3);
-  }
-  for (const c of cells) {
-    let ch = RAMP[Math.round(c.v * (RAMP.length - 1))];
-    if (Math.random() < .04) ch = pick('01');
-    const l = 45 + c.v * 205 | 0;
-    g.fillStyle = `rgb(${l},${l},${l})`;
-    g.fillText(ch, c.x * s, c.y * s);
-  }
-}
-
-/* ---------- timeline ---------- */
-// time, x, y (screen fractions), scale, facing (1 right, -1 left)
-const PATH = [[2, .52, .32, .06, 1], [4.5, .5, .34, .7, 1], [6.5, .52, .4, .95, 1], [7.8, 1.6, .42, 1, 1],
-  [7.9, -.55, .5, .75, 1], [11.5, .65, .5, .7, 1], [13, 1.05, .4, .45, 1], [15, .8, .18, .03, 1]];
-
+/* ---------- timeline: time, x, y (screen fractions), size (share of width) ---------- */
+const PATH = [[1.5, .9, .04, .04], [3, .72, .14, .22], [4.5, .35, .26, .6], [6, .52, .42, 1.05],
+  [7.2, 1.7, .4, 1.1], [7.3, -.6, .5, .8], [11.3, .6, .5, .75], [13, 1.0, .3, .45], [15, .8, .08, .03]];
 function pose(t) {
   let i = 0; while (i < PATH.length - 2 && t > PATH[i + 1][0]) i++;
   const a = PATH[i], b = PATH[i + 1], k = clamp((t - a[0]) / (b[0] - a[0]));
-  return { x: mix(a[1], b[1], k) * W, y: mix(a[2], b[2], k) * H + Math.sin(t * 3) * 4, s: mix(a[3], b[3], k), f: a[4] };
+  const at = n => a[n] + (b[n] - a[n]) * k;
+  return { x: at(1) * W, y: at(2) * H, w: at(3) * Math.min(W, H * 1.2) };
 }
 
 function frame(now) {
   requestAnimationFrame(frame);
   start ??= now;
   const t = (now - start) / 1000;
-  if (now - lastFlicker > 140) { paint(moonLayer, moonCells); paint(santaLayer, santaCells); lastFlicker = now; }
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  if (now - lastDraw < 30) return;
+  lastDraw = now;
+  ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '10px monospace'; ctx.fillStyle = '#999';
+  for (const [x, y, q] of stars) { ctx.globalAlpha = .25 + .25 * Math.sin(t + q); ctx.fillText('.', x, y); }
 
-  // moon: forms cell by cell, then fades away before the greeting
-  const fade = 1 - ease((t - 7) / 3);
+  const fade = 1 - ease((t - 6.5) / 2);
   if (fade > 0) {
-    const n = moonLayer.width, s = moonLayer.step, form = t / 2.2;
-    const x = W / 2 - n / 2, y = H * .32 - n / 2;
-    ctx.globalAlpha = fade * .75;
-    if (form >= 1) ctx.drawImage(moonLayer, x, y);
-    else for (const c of moonCells) if (c.seed < form) ctx.drawImage(moonLayer, c.x * s, c.y * s, s, s, x + c.x * s, y + c.y * s, s, s);
+    ctx.font = `bold ${moon[0].s * 1.3}px monospace`;
+    for (const c of moon) {
+      if (c.seed > t / 2) continue;
+      ctx.globalAlpha = fade * .55; ctx.fillStyle = grey(50 + c.v * 180 | 0);
+      ctx.fillText(RAMP[c.v * (RAMP.length - 1) | 0], W / 2 + c.x, H * .28 + c.y);
+    }
   }
 
-  const p = pose(t), flying = t > 2 && t < 15;
-  const rear = p.x - santaLayer.width * p.s / 2;
-
-  // greeting: written where the sleigh has passed
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (t > 7.9) for (const c of textCells) {
+  const p = pose(t), cw = p.w / COLS, ch = p.w * 100 / 220 / ROWS, rear = p.x - p.w / 2;
+  if (t > 7.3) for (const c of text) {
     if (c.born === null && (c.x < rear + c.seed * 20 || t > 12.3)) c.born = t, c.from = Math.min(p.y, H * .55);
     if (c.born === null) continue;
-    const k = ease((t - c.born) / 1.4), loose = 1 - k;
+    const k = ease((t - c.born) / 1.4);
     if (Math.random() < .004) c.ch = pick('01#@&%$');
-    ctx.globalAlpha = .45 + .55 * k - .2 * Math.random() * (c.seed < .15);
-    ctx.fillStyle = '#e8e8ec';
-    ctx.font = `bold ${c.s * 1.35}px monospace`;
-    ctx.fillText(c.ch, c.x + Math.sin(c.seed * 90) * 14 * loose, mix(c.from, c.y, k));
+    ctx.globalAlpha = .5 + .5 * k; ctx.fillStyle = '#eee'; ctx.font = `bold ${c.s * 1.35}px monospace`;
+    ctx.fillText(c.ch, c.x + Math.sin(c.seed * 90) * 14 * (1 - k), c.from + (c.y - c.from) * k);
+  }
+  if (t < 1.5 || t > 15) return;
+
+  ctx.font = '11px monospace'; ctx.fillStyle = '#bbb';          // character trail
+  for (let i = 3; i < 50; i++) {
+    const q = pose(t - i * .02);
+    if (Math.abs(q.x - p.x) > W) break;
+    ctx.globalAlpha = 1 - i / 50;
+    ctx.fillText(pick('01+*.'), q.x - q.w * .46 + Math.sin(i * 7) * 5, q.y + q.w * .1 + Math.cos(i * 5) * i * .4);
   }
 
-  if (!flying) return;
-  // loose characters streaming behind the sleigh
-  ctx.font = '11px monospace'; ctx.fillStyle = '#aaa';
-  for (let i = 1; i < 45; i++) {
-    const q = pose(t - i * .025);
-    if (q.f !== p.f) break;
-    ctx.globalAlpha = (1 - i / 45) * ease((t - 3) / 1);
-    ctx.fillText(pick('01+*.:'), q.x - p.f * santaLayer.width * q.s * .45 + Math.sin(i * 7) * i * .5, q.y + Math.cos(i * 5) * i * .7);
+  drawSanta(t);
+  const x0 = p.x - p.w / 2, y0 = p.y - ch * ROWS / 2;
+  ctx.globalAlpha = 1; ctx.fillStyle = '#000';
+  for (const [i, j] of cells) ctx.fillRect(x0 + i * cw - cw, y0 + j * ch - ch, cw * 3, ch * 3);
+  ctx.font = `bold ${Math.max(2, cw * 1.6)}px monospace`;
+  for (const [i, j, v] of cells) {
+    ctx.fillStyle = grey(70 + v * 185 | 0);
+    ctx.fillText(RAMP[v * (RAMP.length - 1) | 0], x0 + (i + .5) * cw, y0 + (j + .5) * ch);
   }
-  ctx.save();
-  ctx.globalAlpha = ease((t - 2) / 1.2) * (1 - ease((t - 14) / 1));
-  ctx.translate(p.x, p.y); ctx.scale(p.s * p.f, p.s);
-  ctx.drawImage(santaLayer, -santaLayer.width / 2, -santaLayer.height / 2);
-  ctx.restore();
 }
 
 /* ---------- Jingle Bells via Web Audio ---------- */
@@ -206,16 +188,8 @@ function resize() {
   W = innerWidth; H = innerHeight;
   cv.width = W * d; cv.height = H * d; cv.style.width = W + 'px'; cv.style.height = H + 'px';
   ctx.setTransform(d, 0, 0, d, 0, 0);
-  if (src) buildCells();
+  build();
 }
 let wait;
 addEventListener('resize', () => { clearTimeout(wait); wait = setTimeout(resize, 200); });
-
-const img = new Image();
-img.onload = () => {
-  try { src = analyse(img); } catch (e) { return fail('Could not read the image.'); }
-  resize(); requestAnimationFrame(frame);
-};
-img.onerror = () => fail('Image data failed to load.');
-function fail(msg) { resize(); ctx.fillStyle = '#fff'; ctx.font = '14px monospace'; ctx.fillText(msg, 16, 40); }
-img.src = SANTA_IMAGE;   // embedded in santa-image.js
+resize(); requestAnimationFrame(frame);
