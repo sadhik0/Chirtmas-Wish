@@ -1,0 +1,4 @@
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block}
+button{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:#000;color:#999;border:0;padding:10px;font:13px monospace;cursor:pointer}
+button:focus-visible{outline:1px solid #fff}
