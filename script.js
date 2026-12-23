@@ -86,14 +86,23 @@ function build() {
   }
 }
 
-/* ---------- timeline: time, x, y (screen fractions), size (share of width) ---------- */
-const PATH = [[1.5, .9, .04, .04], [3, .72, .14, .22], [4.5, .35, .26, .6], [6, .52, .42, 1.05],
-  [7.2, 1.7, .4, 1.1], [7.3, -.6, .5, .8], [11.3, .6, .5, .75], [13, 1.0, .3, .45], [15, .8, .08, .03]];
+/* ---------- flight: time, x, y (screen fractions), size (share of width). Stays on screen. ---------- */
+const PATH = [[1.5, .12, .07, .04], [3, .38, .13, .2], [4.6, .62, .26, .45], [6, .5, .4, .85],
+  [7.2, .28, .47, .5], [8.1, .2, .52, .4], [11, .78, .5, .4], [12.2, .78, .3, .34], [13.5, .5, .2, .2], [15, .4, .24, .03]];
+function curve(t, n) {                              // smooth spline through the points
+  const last = PATH.length - 1;
+  t = Math.max(PATH[0][0], Math.min(PATH[last][0], t));
+  let i = 0; while (i < last - 1 && t > PATH[i + 1][0]) i++;
+  const a = PATH[i], b = PATH[i + 1], dt = b[0] - a[0], k = (t - a[0]) / dt;
+  const slope = j => { const p = PATH[Math.max(0, j - 1)], q = PATH[Math.min(last, j + 1)]; return (q[n] - p[n]) / (q[0] - p[0]); };
+  const k2 = k * k, k3 = k2 * k;
+  return (2 * k3 - 3 * k2 + 1) * a[n] + (k3 - 2 * k2 + k) * dt * slope(i) + (3 * k2 - 2 * k3) * b[n] + (k3 - k2) * dt * slope(i + 1);
+}
 function pose(t) {
-  let i = 0; while (i < PATH.length - 2 && t > PATH[i + 1][0]) i++;
-  const a = PATH[i], b = PATH[i + 1], k = clamp((t - a[0]) / (b[0] - a[0]));
-  const at = n => a[n] + (b[n] - a[n]) * k;
-  return { x: at(1) * W, y: at(2) * H, w: at(3) * Math.min(W, H * 1.2) };
+  const v = curve(t + .3, 1) - curve(t - .3, 1);
+  let f = Math.max(-1, Math.min(1, v / .06));       // always face the way it is flying
+  if (Math.abs(f) < .2) f = f < 0 ? -.2 : .2;
+  return { x: curve(t, 1) * W, y: curve(t, 2) * H, w: Math.max(.02, curve(t, 3)) * Math.min(W, H * 1.2), f };
 }
 
 function frame(now) {
@@ -117,9 +126,9 @@ function frame(now) {
     }
   }
 
-  const p = pose(t), cw = p.w / COLS, ch = p.w * 100 / 220 / ROWS, rear = p.x - p.w / 2;
-  if (t > 7.3) for (const c of text) {
-    if (c.born === null && (c.x < rear + c.seed * 20 || t > 12.3)) c.born = t, c.from = Math.min(p.y, H * .55);
+  const p = pose(t), cw = p.w / COLS, ch = p.w * 100 / 220 / ROWS;
+  if (t > 8.1) for (const c of text) {
+    if (c.born === null && (c.x < p.x - p.w * .2 + c.seed * 20 || t > 11.2)) c.born = t, c.from = Math.min(p.y, H * .55);
     if (c.born === null) continue;
     const k = ease((t - c.born) / 1.4);
     if (Math.random() < .004) c.ch = pick('01#@&%$');
@@ -131,20 +140,21 @@ function frame(now) {
   ctx.font = '11px monospace'; ctx.fillStyle = '#bbb';          // character trail
   for (let i = 3; i < 50; i++) {
     const q = pose(t - i * .02);
-    if (Math.abs(q.x - p.x) > W) break;
     ctx.globalAlpha = 1 - i / 50;
-    ctx.fillText(pick('01+*.'), q.x - q.w * .46 + Math.sin(i * 7) * 5, q.y + q.w * .1 + Math.cos(i * 5) * i * .4);
+    ctx.fillText(pick('01+*.'), q.x - q.f * q.w * .46 + Math.sin(i * 7) * 5, q.y + q.w * .1 + Math.cos(i * 5) * i * .4);
   }
 
   drawSanta(t);
-  const x0 = p.x - p.w / 2, y0 = p.y - ch * ROWS / 2;
-  ctx.globalAlpha = 1; ctx.fillStyle = '#000';
+  const x0 = -p.w / 2, y0 = -ch * ROWS / 2;
+  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.f, 1);
+  ctx.globalAlpha = 1 - ease((t - 14.2) / .8); ctx.fillStyle = '#000';
   for (const [i, j] of cells) ctx.fillRect(x0 + i * cw - cw, y0 + j * ch - ch, cw * 3, ch * 3);
   ctx.font = `bold ${Math.max(2, cw * 1.6)}px monospace`;
   for (const [i, j, v] of cells) {
     ctx.fillStyle = grey(70 + v * 185 | 0);
     ctx.fillText(RAMP[v * (RAMP.length - 1) | 0], x0 + (i + .5) * cw, y0 + (j + .5) * ch);
   }
+  ctx.restore();
 }
 
 /* ---------- Jingle Bells via Web Audio ---------- */
