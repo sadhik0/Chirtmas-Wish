@@ -2,8 +2,8 @@
 body{background:#0a0c10;color:#c9d1d9;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:hidden}
 main{display:grid;grid-template-columns:45fr 55fr;grid-template-rows:minmax(0,1fr);height:100vh;height:100dvh;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))}
 section{min-width:0;min-height:0;display:flex;flex-direction:column}
-#editor{background:#0e1117;border-right:1px solid #232a35;transition:opacity .8s}
-header{padding:10px 14px;border-bottom:1px solid #232a35;color:#8b949e;font-size:12px}
+#editor{transition:opacity .8s}
+header{padding:10px 14px;color:#8b949e;font-size:12px}
 #code{flex:1;overflow:hidden;padding:10px 0;font-size:13px;line-height:1.55}
 .ln{display:flex;white-space:pre-wrap;word-break:break-word}
 .ln i{flex:0 0 42px;padding-right:12px;text-align:right;color:#4b5563;font-style:normal}
@@ -25,7 +25,6 @@ button{background:#0e1117;color:#8b949e;border:1px solid #232a35;border-radius:6
 button:focus-visible{outline:2px solid #79b8ff}
 @media (max-width:760px),(orientation:portrait){
   main{grid-template-columns:1fr;grid-template-rows:28% minmax(0,1fr)}
-  #editor{border-right:0;border-bottom:1px solid #232a35}
   header{padding:6px 12px}
   #code{font-size:11px;padding:6px 0}
 }
