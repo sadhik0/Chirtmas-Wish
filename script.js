@@ -22,6 +22,7 @@ function initChristmas() {
 const tree = {
   top: 5,
   rows: 28,
+  half: y => 2 + (y / 7 | 0) * 3 + y % 7,
   lights: ['#e5645f', '#e3c478',
            '#6fb1f5', '#c58af0']
 };
@@ -37,22 +38,24 @@ function growBranches(progress) {
   const grown = tree.rows * progress;
   for (let i = 0; i < grown; i++) {
     const y = tree.rows - 1 - i;
-    const tier = y % 7;
-    const half = 2 + y * .5 + tier * .7;
-    for (let x = -half; x <= half; x++) {
-      const id = y * 50 + Math.round(x);
-      const g = 90 + noise(id) * 90;
+    const half = tree.half(y);
+    put(-half, tree.top + y, '/', '#6ee787');
+    put(half, tree.top + y, '\\', '#6ee787');
+    for (let x = 1 - half; x < half; x++) {
+      const id = y * 50 + x;
+      const g = 80 + noise(id) * 80;
       put(x, tree.top + y, symbol(id),
-          `rgb(40,${g | 0},80)`);
+          `rgb(35,${g | 0},70)`);
     }
   }
 }
 
 function addLights(progress) {
   for (let i = 0; i < 46 * progress; i++) {
-    const y = 3 + noise(i) * 24 | 0;
-    const half = 1 + y * .5 + y % 7 * .7;
-    const x = (noise(i + 99) * 2 - 1) * half;
+    const y = 2 + noise(i) * 25 | 0;
+    const x = Math.round(
+      (noise(i + 99) * 2 - 1) *
+      (tree.half(y) - 2));
     ctx.globalAlpha =
       .75 + .25 * Math.sin(time * 2 + i);
     put(x, tree.top + y, '●',
@@ -63,12 +66,17 @@ function addLights(progress) {
 
 function lightStar(progress) {
   ctx.globalAlpha = progress;
-  const star = ['  *  ', '*****',
-                ' *** ', ' * * '];
+  const star = [
+    '    /\\    ',
+    '___/  \\___',
+    '\\        /',
+    ' /  /\\  \\ ',
+    '/_/    \\_\\'
+  ];
   star.forEach((line, row) =>
     [...line].forEach((c, col) => {
-      if (c === '*')
-        put(col - 2, row + 1, '*', '#f2cc60');
+      if (c !== ' ')
+        put(col - 4.5, row, c, '#f2cc60');
     }));
   ctx.globalAlpha = 1;
 }
@@ -84,7 +92,7 @@ function showGreeting(progress) {
 /* ===== one timeline drives typing and drawing ===== */
 const steps = [
   { note: 'initialise project', code: initChristmas, secs: .9 },
-  { note: 'tree properties', code: `const tree = {\n  top: ${tree.top},\n  rows: ${tree.rows},\n  lights: ['#e5645f', '#e3c478',\n           '#6fb1f5', '#c58af0']\n};`, secs: 1.2 },
+  { note: 'tree properties', code: `const tree = {\n  top: ${tree.top},\n  rows: ${tree.rows},\n  half: ${tree.half},\n  lights: ['#e5645f', '#e3c478',\n           '#6fb1f5', '#c58af0']\n};`, secs: 1.2 },
   { note: 'trunk', code: drawTrunk, secs: 1.5 },
   { note: 'branches, bottom to top', code: growBranches, secs: 3.6 },
   { note: 'lights', code: addLights, secs: 2.7 },
@@ -132,7 +140,7 @@ function fit() {
     ctx.setTransform(d, 0, 0, d, 0, 0);
   }
   width = w; height = h;
-  size = Math.min(h / 41, w / 25);
+  size = Math.min(h / 42, w / 25);
 }
 function render() {
   const p = i => clamp((time - steps[i].start) / (steps[i].secs * .95));
