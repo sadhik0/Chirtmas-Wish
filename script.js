@@ -9,7 +9,6 @@ function put(col, row, char, color) {
   ctx.fillText(char, width / 2 + col * size * .62, (height - 40 * size) / 2 + (row + .5) * size);
 }
 const noise = n => { const x = Math.sin(n * 91.7) * 43758.5; return x - Math.floor(x); };
-const symbol = n => '01{}<>/*+;=#&'[noise(n) * 13 | 0];
 
 /* ===== the functions below are shown in the editor AND run the preview ===== */
 
@@ -35,33 +34,49 @@ function drawTrunk(progress) {
 }
 
 function growBranches(progress) {
+  // returns on top, attachments below
+  const forms = {
+    1: '1040', 3: '1041', 5: '1065',
+    8: 'W-2  K-1',
+    10: 'Sch C  8889',
+    12: '4562 8949 Sch D',
+    15: '1098  8863',
+    17: 'Sch A  Sch E',
+    19: '1099 8962 Sch B',
+    22: '2441  1116',
+    24: '8938 2555 Sch SE',
+    26: '4868 7004 8995 5695'
+  };
   const grown = tree.rows * progress;
   for (let i = 0; i < grown; i++) {
     const y = tree.rows - 1 - i;
     const half = tree.half(y);
     put(-half, tree.top + y, '/', '#6ee787');
     put(half, tree.top + y, '\\', '#6ee787');
-    const ledge = y % 7 === 6;
-    const next = y === tree.rows - 1
-      ? 0 : tree.half(y + 1);
-    for (let x = 1 - half; x < half; x++) {
-      if (ledge && Math.abs(x) >= next) {
-        put(x, tree.top + y, '_', '#6ee787');
-        continue;
-      }
-      const id = y * 50 + x;
-      const g = 80 + noise(id) * 80;
-      put(x, tree.top + y, symbol(id),
-          `rgb(35,${g | 0},70)`);
+    if (y % 7 === 6) {
+      const next = y === tree.rows - 1
+        ? 0 : tree.half(y + 1);
+      for (let x = 1 - half; x < half; x++)
+        if (Math.abs(x) >= next)
+          put(x, tree.top + y, '_', '#6ee787');
     }
+    const text = forms[y] || '';
+    [...text].forEach((c, n) =>
+      put(n - (text.length - 1) / 2,
+          tree.top + y, c,
+          y < 7 ? '#f2cc60' : '#c9f2d0'));
   }
 }
 
 function addLights(progress) {
-  for (let i = 0; i < 24 * progress; i++) {
-    const y = 2 + (i * 7) % 24;
-    const x = Math.round(
-      (noise(i + 99) * 2 - 1) *
+  // decorations sit between the form rows
+  const rows = [2, 4, 7, 9, 11, 14,
+                16, 18, 21, 23, 25];
+  for (let i = 0; i < 18 * progress; i++) {
+    const y = rows[i % rows.length];
+    const side = i < rows.length ? -1 : 1;
+    const x = Math.round(side *
+      (.2 + noise(i) * .6) *
       (tree.half(y) - 2));
     put(x, tree.top + y,
         tree.decor[i % 5], '#fff');
