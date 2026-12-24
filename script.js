@@ -37,15 +37,21 @@ function growBranches(progress) {
   // returns on top, attachments below
   const forms = {
     1: '1040', 3: '1041', 5: '1065',
-    8: 'W-2  K-1',
-    10: 'Sch C  8889',
-    12: '4562 8949 Sch D',
-    15: '1098  8863',
-    17: 'Sch A  Sch E',
-    19: '1099 8962 Sch B',
-    22: '2441  1116',
-    24: '8938 2555 Sch SE',
-    26: '4868 7004 8995 5695'
+    8: 'W-2 • K-1',
+    9: 'Sch 1 Sch 2',
+    10: 'Sch C • 8889',
+    11: 'Sch 3 • 8812',
+    12: '4562•8949•Sch D',
+    15: '1098 • 8863',
+    16: '1116 • 8582',
+    17: 'Sch A • Sch E',
+    18: '8959 • 8960 • 6251',
+    19: '1099 • 8962 • Sch B',
+    22: '4797•6252•2210',
+    23: '2441•Sch F•Sch H',
+    24: '8938 • 2555 • Sch SE',
+    25: '1120-S • 1095-A',
+    26: '4868 • 7004 • 8995 • 5695'
   };
   const grown = tree.rows * progress;
   for (let i = 0; i < grown; i++) {
@@ -69,18 +75,13 @@ function growBranches(progress) {
 }
 
 function addLights(progress) {
-  // decorations sit between the form rows
-  const rows = [2, 4, 7, 9, 11, 14,
-                16, 18, 21, 23, 25];
-  for (let i = 0; i < 18 * progress; i++) {
-    const y = rows[i % rows.length];
-    const side = i < rows.length ? -1 : 1;
-    const x = Math.round(side *
-      (.2 + noise(i) * .6) *
-      (tree.half(y) - 2));
-    put(x, tree.top + y,
-        tree.decor[i % 5], '#fff');
-  }
+  // decorations sit on the empty rows
+  const spots = [[-1, 2], [1, 4], [-2, 7],
+    [2, 7], [-4, 14], [0, 14], [4, 14],
+    [-5, 21], [0, 21], [5, 21]];
+  spots.slice(0, Math.ceil(10 * progress))
+    .forEach(([x, y], i) => put(x, tree.top + y,
+      tree.decor[i % 5], '#fff'));
   // sparkles beside every branch tip
   for (let k = 0; k < 4 * progress; k++) {
     const y = k * 7 + 6;
