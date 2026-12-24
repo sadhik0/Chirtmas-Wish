@@ -3,13 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Happy Christmas</title>
+<title>Christmas.exe</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="sky" role="img" aria-label="Santa flies from the moon and writes Happy Christmas in characters"></canvas>
-<button id="sound" type="button">[ sound off ]</button>
-<script src="santa-image.js"></script>
+<main>
+  <section id="editor" aria-hidden="true"><header>christmas.js</header><div id="code"></div></section>
+  <section id="preview">
+    <canvas id="tree" role="img" aria-label="Christmas tree built from code characters"></canvas>
+    <div id="final">
+      <h1>MERRY CHRISTMAS, TEAM!</h1>
+      <p>Wishing everyone a wonderful Christmas filled with happiness, peace and beautiful moments with your loved ones.</p>
+      <small>Created by Sadhik | Christmas 2026</small>
+    </div>
+  </section>
+</main>
+<nav><button id="replay" type="button">replay</button><button id="sound" type="button">sound: off</button></nav>
 <script src="script.js"></script>
 </body>
 </html>
